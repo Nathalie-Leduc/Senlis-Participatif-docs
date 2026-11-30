@@ -226,16 +226,34 @@ Propagation : de quelques minutes à 24 h. Clever Cloud crée ensuite seul les c
 ## 5. Premier déploiement et compte administrateur
 
 1. Fusionnez une PR `dev` → `main`, ou cliquez **Restart** sur chaque application. Suivez l'onglet **Logs** : installation, `prisma generate`, migrations (`CC_PRE_RUN_HOOK`), puis `🦌 Senlis Participatif API` et `Environnement : production`.
-2. Créez le compte administrateur **une seule fois** : application `senlis-api` → **Console SSH** (ou `clever ssh` avec Clever Tools) :
+2. Créez le compte administrateur **une seule fois**. La console web n'a pas de terminal : on se connecte en **SSH depuis son ordinateur**.
+   - Profil Clever Cloud → **Clés SSH** → **Add a new key** : collez la clé **publique** de la machine (`cat ~/.ssh/id_ed25519.pub`, toute la ligne). Les clés sont liées au **compte**, pas à une application. Vérification : `ssh-keygen -lf ~/.ssh/id_ed25519.pub` doit donner l'empreinte affichée par Clever Cloud.
+   - Connexion (l'identifiant `app_…` est en haut de la console de `senlis-api`) :
 
-   ```bash
-   cd $APP_HOME/api
-   npm run seed:prod
-   ```
+     ```bash
+     ssh -t ssh@sshgateway-clevercloud-customers.services.clever-cloud.com app_<identifiant de senlis-api>
+     ```
 
-   Le script lit `ADMIN_EMAIL` et `ADMIN_PASSWORD` dans les variables de l'application. Il crée aussi la proposition « piétonnisation » et l'enquête « stationnement », sans aucune donnée de démonstration.
-3. **Supprimez `ADMIN_PASSWORD`** des variables de `senlis-api` (le mot de passe reste dans votre gestionnaire). Un secret inutile ne doit pas traîner.
-4. Connectez-vous sur le site : la double authentification envoie le code par email (Brevo).
+     À la première connexion, SSH affiche l'empreinte de la passerelle : elle doit être `SHA256:lys1oC3plDGyAsWD7Yd5fJVKQUV/Pbn/M5KI5GyAj5s` (publiée par Clever Cloud) → `yes`. **Ne redirigez pas** la commande (`| tail`…) : le terminal distant deviendrait invisible.
+   - Sur le serveur (l'invite devient `bas@…`) :
+
+     ```bash
+     echo $ADMIN_EMAIL        # l'adresse de l'administrateur
+     cd $APP_HOME/api
+     npm run seed:prod        # « .env not found » est normal en production
+     exit
+     ```
+
+     Le script lit `ADMIN_EMAIL` et `ADMIN_PASSWORD` dans les variables de l'application. Il crée (ou met à jour) le compte administrateur, ainsi que les parkings, la proposition « piétonnisation » et l'enquête « stationnement » s'ils manquent. Il peut être relancé sans risque : ce qui existe déjà est ignoré.
+   - **Sans SSH** (plan B) : `CC_PRE_RUN_HOOK` = `npm run migrate:deploy --workspace api && npm run seed:prod --workspace api` → **Restart** → lire les logs → **remettre aussitôt** `npm run migrate:deploy --workspace api`, **avant** l'étape 3 (sinon, sans `ADMIN_PASSWORD`, chaque démarrage échouerait).
+3. **Supprimez `ADMIN_PASSWORD`** : le compte existe, le mot de passe n'est plus utile au serveur. Un secret inutile ne doit pas traîner (il reste dans votre gestionnaire de mots de passe).
+   1. Console → colonne de gauche, **APPS & ADD-ONS** → **`senlis-api`** → onglet **Variables d'environnement**.
+   2. Ligne **`ADMIN_PASSWORD`** : icône **corbeille** en mode simple, ou effacer **toute la ligne** `ADMIN_PASSWORD="…"` en mode expert, sans toucher aux autres.
+   3. **Mettre à jour les modifications** (sans ce clic, rien n'est enregistré), puis accepter le **redémarrage** proposé. Dans **Bûches**, `🦌 Senlis Participatif API` doit réapparaître en une à deux minutes.
+   4. **Gardez `ADMIN_EMAIL`** (ce n'est pas un secret). Vérifiez au passage que **`CC_PRE_RUN_HOOK`** vaut exactement `npm run migrate:deploy --workspace api`, sans `seed:prod`.
+
+   L'ordre compte : on ne supprime `ADMIN_PASSWORD` **qu'après** la création du compte (étape 2). Avant, le script s'arrêterait sur « Configuration invalide ».
+4. **Connectez-vous** sur https://senlis-participatif.fr avec `ADMIN_EMAIL` et le mot de passe de votre gestionnaire : le code de double authentification arrive par email, de la part de « Senlis Participatif » (Brevo). Vérifiez qu'il n'est pas dans les indésirables.
 
 ---
 
