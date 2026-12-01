@@ -60,6 +60,7 @@ L'état « chargement » n'est plus stocké mais **déduit** : si la réponse po
 | `express-rate-limit` | 7 → **8** | Les adresses IPv6 d'une même box comptent ensemble ; option `max` renommée `limit` |
 | `vitest` / `jsdom` / `@testing-library/jest-dom` | 4 / 26 / 6 → **5 / 31 / 8** | Outils de test à jour |
 | `dotenv`, `globals` | 17 / 16 → **18 / 17** | — |
+| `cross-spawn` (via `argon2` → `cross-env`, et l'outil Prisma) | 7.0.6 → **7.1.2** *(01/12)* | Faille **critique** publiée après l'audit (GHSA-ghv9-86vm-4v8m, injection de commande sous Windows) : la CI a **bloqué** la PR, comme prévu (A03). `npm audit fix` suffit, sans `overrides` : les deux paquets acceptent déjà une 7.x plus récente |
 | vite, sass, react-router, nodemailer, argon2, supertest | correctifs | Sans rupture |
 | `prisma` | **7.10.1 conservé** | Prisma 8 n'existe qu'en version candidate (rc) |
 
@@ -96,6 +97,7 @@ jsdom 31 exige **Node 22.22.2+ ou 24.15+**. La CI (Node 22, dernière version) e
 | En revenant sur la question, l'ancienne valeur réapparaît | La lecture seule montrait le **profil**, pas la réponse | Lecture seule seulement si la réponse est toujours celle du profil |
 | Un document Word renommé en `.png` : aucun message en choisissant le fichier (25/11) | Le contrôle (API, partie 3) n'avait lieu qu'à l'enregistrement, après celui du reste de la proposition | Vérifié **dès le choix** : si l'aperçu ne peut pas s'afficher, message sous le champ, fichier retiré, image en ligne réaffichée ; plus de 5 Mo refusé aussi ; l'API garde son contrôle |
 | Lecture au survol : l'indication grisée d'un champ et les choix d'une liste ne sont jamais lus (01/12, en production) | Les champs étaient exclus en bloc depuis S5R2-07 (protection de la saisie) | Champs **décrits** (nom, type, indication, choix possibles, état d'une case), jamais leur contenu ; choix d'une liste annoncés dès le survol du champ fermé (la liste ouverte est dessinée par le système) |
+| Administration : impossible de **retirer** l'image d'une proposition, seulement de l'ajouter ou de la remplacer (01/12, en production) | Aucune route ni aucun bouton prévus pour le retrait | Bouton « Retirer l'image » (rien n'est effacé avant « Enregistrer », « Garder l'image » pour changer d'avis) ; route `DELETE /proposals/:id/image` : base mise à jour **puis** fichier effacé du FS Bucket, action journalisée (`PROPOSAL_IMAGE_REMOVED`) |
 
 Piège évité au passage : rafraîchir le profil rechargeait l'enquête (elle dépendait de tout l'objet `user`) et affichait « Vous avez déjà répondu » à la place du merci. Le chargement ne dépend plus que de la **personne** (son id).
 

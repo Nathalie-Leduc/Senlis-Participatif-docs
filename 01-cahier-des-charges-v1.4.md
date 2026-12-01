@@ -281,6 +281,7 @@ Note : les animations CSS de la mascotte utilisent exclusivement des propriété
 | POST | /proposals | 🛠️ | Créer une proposition (Admin-test : en brouillon seulement) |
 | PATCH | /proposals/:id | 🛠️ | Éditer / changer le statut (Admin-test : un brouillon, qui le reste) |
 | POST | /proposals/:id/image | 🛠️ | Envoyer / remplacer l'image (multipart, 5 Mo max) |
+| DELETE | /proposals/:id/image | 🛠️ | Retirer l'image (fichier effacé du stockage ; 200 sans rien changer s'il n'y en a pas ; Admin-test : un brouillon) — recette du 01/12 |
 | DELETE | /proposals/:id | 🛠️ | Supprimer (Admin-test : un brouillon) |
 | GET | /proposals/:id/stats | 👑 | Totaux + `?segmentBy=situation\|quartier\|travailleQuartier\|travailType` (groupes de moins de 5 votants masqués) |
 | PUT | /proposals/:id/vote | 🔐✉️ | Voter ou changer son vote (upsert) — citoyen·nes seulement : refusé à l'équipe (403 `STAFF_CANNOT_VOTE`, S5R2-11) |

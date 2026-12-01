@@ -174,7 +174,7 @@
 | Attribut | Type | Contraintes | Description |
 |---|---|---|---|
 | id | UUID | PK | Identifiant |
-| action | String | NOT NULL | Code de l'action : `ADMIN_LOGIN`, `USER_ROLE_CHANGED`, `PROPOSAL_CREATED/UPDATED/IMAGE_UPLOADED/DELETED`, `SURVEY_CREATED/UPDATED/DELETED`, `PARKING_CREATED/UPDATED/DELETED` |
+| action | String | NOT NULL | Code de l'action : `ADMIN_LOGIN`, `USER_ROLE_CHANGED`, `PROPOSAL_CREATED/UPDATED/IMAGE_UPLOADED/IMAGE_REMOVED/DELETED`, `SURVEY_CREATED/UPDATED/DELETED`, `PARKING_CREATED/UPDATED/DELETED` |
 | actorId | UUID | FK → USER, NULL, SET NULL | L'admin qui a agi ; NULL si son compte a été supprimé depuis |
 | actorPseudo | String | NOT NULL | Pseudo recopié au moment de l'action (reste lisible après suppression du compte) |
 | targetType / targetId | String | NULL | Objet visé (ex. `Proposal` + son id) |

@@ -5,6 +5,8 @@ Toutes les évolutions notables du projet sont documentées ici.
 ## [Non publié] — Sprint 5bis
 
 ### Ajouté
+- **Retirer l'image d'une proposition** (recette du 01/12) : document 01 (route `DELETE /proposals/:id/image`), document 03 (action `PROPOSAL_IMAGE_REMOVED` du journal), document 31 (défaut de recette)
+- **Faille `cross-spawn` corrigée** (01/12, CI bloquée) : document 31 § 3 (tableau des dépendances)
 - **Lecture au survol des champs** (recette du 01/12) : registre 22 (fiche 5 et historique), document 33 (garde-fous), document 31 (défauts de recette)
 - **Document 34, § 5** (recette du 28 au 30/11) : création du compte administrateur par **SSH depuis l'ordinateur** (la console web n'a pas de terminal), puis suppression de `ADMIN_PASSWORD` pas à pas (où cliquer, ordre à respecter, vérification de `CC_PRE_RUN_HOOK`) — clé publique dans le profil, empreinte de la passerelle, pas de redirection de la commande ; plan B par le crochet de démarrage
 - **Document 34, § 4 et dépannage** (recette du 27/11, premier déploiement) : DNS chez OVH **avant** d'ajouter les domaines dans Clever Cloud ; recopier exactement la liste des adresses A de la console (une adresse en trop, `.219`, bloquait le certificat du domaine nu) ; `@` et point final ; entrées OVH à supprimer (`3|welcome`, `1|www…`, `ftp`, AAAA) ; diagnostic `openssl` et certificat de secours `lolcatho.st`
