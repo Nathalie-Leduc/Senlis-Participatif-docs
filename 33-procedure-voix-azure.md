@@ -21,7 +21,7 @@ Navigateur ──(texte public)──▶ API Senlis  POST /api/v1/tts ──(cl�
 | 600 caractères au plus par lecture | API et client | Un paragraphe, pas une page entière |
 | Garde-fou mensuel : 450 000 caractères | `AZURE_SPEECH_MONTHLY_CHARS` | Repasser sur les voix de l'appareil avant qu'Azure ne refuse |
 | Repli automatique | `client/src/services/speechReader.js` | Azure en panne, quota atteint, clé absente : la voix de l'appareil prend le relais, avec un message, et Azure n'est plus sollicité pendant 5 minutes |
-| Jamais de données personnelles | `client/src/utils/hoverReading.js` | Aucune lecture sur `/mon-compte`, `/admin…`, `/reset-password`, `/verification-email` ; jamais un champ de saisie ; jamais le pseudo de l'en-tête (`data-no-read`) |
+| Jamais de données personnelles | `client/src/utils/hoverReading.js` | Aucune lecture sur `/mon-compte`, `/admin…`, `/reset-password`, `/verification-email` ; un champ de formulaire est **décrit** (nom, indication grisée, choix d'une liste, état d'une case), jamais son contenu : seulement « rempli » ou « un choix est fait » (recette du 01/12) ; jamais le pseudo de l'en-tête (`data-no-read`) |
 
 **RGPD** : Microsoft est **sous-traitant** (registre, document 22 ; politique de confidentialité). Le texte part sans le jeton de connexion : Microsoft ne sait pas qui fait lire quoi. Selon Microsoft, pour les voix neuronales prédéfinies, ni le texte ni l'audio produit ne sont conservés dans ses journaux. Le visiteur qui ne veut rien envoyer choisit une « voix de cet appareil ».
 

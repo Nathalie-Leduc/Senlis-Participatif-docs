@@ -5,6 +5,7 @@ Toutes les évolutions notables du projet sont documentées ici.
 ## [Non publié] — Sprint 5bis
 
 ### Ajouté
+- **Lecture au survol des champs** (recette du 01/12) : registre 22 (fiche 5 et historique), document 33 (garde-fous), document 31 (défauts de recette)
 - **Document 34, § 5** (recette du 28 au 30/11) : création du compte administrateur par **SSH depuis l'ordinateur** (la console web n'a pas de terminal), puis suppression de `ADMIN_PASSWORD` pas à pas (où cliquer, ordre à respecter, vérification de `CC_PRE_RUN_HOOK`) — clé publique dans le profil, empreinte de la passerelle, pas de redirection de la commande ; plan B par le crochet de démarrage
 - **Document 34, § 4 et dépannage** (recette du 27/11, premier déploiement) : DNS chez OVH **avant** d'ajouter les domaines dans Clever Cloud ; recopier exactement la liste des adresses A de la console (une adresse en trop, `.219`, bloquait le certificat du domaine nu) ; `@` et point final ; entrées OVH à supprimer (`3|welcome`, `1|www…`, `ftp`, AAAA) ; diagnostic `openssl` et certificat de secours `lolcatho.st`
 - **Document 34, § 2 bis — Brevo et adresse de contact** (recette du 25/11) : vérifier le compte Brevo, domaine authentifié sans sous-domaine (méthode automatique avec OVH), refus de l'offre de domaine d'envoi, pas de blocage par IP, expéditeur `Senlis Participatif <no-reply@…>`, une clé SMTP par environnement, réception de `contact@` par OVH (`dig MX`) ; vérifications et dépannage complétés
