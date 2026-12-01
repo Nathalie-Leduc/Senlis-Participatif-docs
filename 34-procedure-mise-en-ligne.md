@@ -15,8 +15,10 @@ flowchart LR
     V["Visiteur"] -->|https| DNS["OVH — zone DNS<br/>senlis-participatif.fr"]
     DNS --> S["Clever Cloud — application Static (Caddy)<br/>senlis-participatif.fr<br/>client/dist + client/Caddyfile"]
     DNS --> A["Clever Cloud — application Node.js<br/>api.senlis-participatif.fr<br/>npm run start --workspace api"]
-    A --> PG[("PostgreSQL managé<br/>sauvegarde quotidienne")]
+    A --> PG[("PostgreSQL managé<br/>copie Clever Cloud 7 jours")]
     A --> FS[("FS Bucket<br/>api/uploads (images)")]
+    A -. "2 h 47 UTC" .-> K["cron : sauvegarde chiffrée"]
+    K --> CE[("Cellar (S3)<br/>senlis-sauvegardes<br/>30 jours")]
     A -. "3 h 17 UTC" .-> C["cron : purge RGPD"]
     A --> B["Brevo (emails)"]
     A --> Z["Azure Speech (voix)"]
@@ -28,9 +30,10 @@ flowchart LR
 | Nom de domaine | OVH (déjà acheté) | `senlis-participatif.fr` ; la zone DNS pointe vers Clever Cloud |
 | Site | Clever Cloud, application **Static** | Construit `client/` avec Vite, le sert avec **Caddy** (`client/Caddyfile` : retour vers `index.html`, cache, `www` → sans `www`) |
 | API | Clever Cloud, application **Node.js** | Express + Prisma, depuis la **racine** du dépôt (fichier verrou unique) |
-| Base de données | Clever Cloud, extension **PostgreSQL** | Données ; sauvegardes quotidiennes incluses (S5-23 complétera) |
+| Base de données | Clever Cloud, extension **PostgreSQL** | Données ; Clever Cloud en garde une copie par jour pendant **7 jours** |
+| Sauvegardes | Clever Cloud, extension **Cellar** (stockage S3) | Chaque nuit, base + images **chiffrées**, gardées **30 jours** (S5-23, § 6 bis) |
 | Images | Clever Cloud, extension **FS Bucket** | Le disque d'une application est **effacé à chaque déploiement** : les images des propositions doivent vivre ailleurs |
-| Purge RGPD | `clevercloud/cron.json` | Chaque nuit, sur l'API seulement |
+| Purge RGPD | `clevercloud/cron.json` | Chaque nuit, sur l'API seulement, 30 minutes **après** la sauvegarde |
 
 **Le circuit des modifications** : on travaille sur `dev` (branche par défaut) → Pull Request `dev` → `main` → CI verte → fusion → **Clever Cloud déploie `main` tout seul**.
 
@@ -275,6 +278,134 @@ Propagation : de quelques minutes à 24 h. Clever Cloud crée ensuite seul les c
 
 ---
 
+## 6 bis. Sauvegardes (S5-23)
+
+🎓 **Analogie** : Clever Cloud photocopie déjà la base chaque jour et range les copies **dans le même bâtiment** pendant 7 jours. On ajoute une copie **sous scellés dans un autre coffre**, gardée un mois : si le bâtiment brûle (base effacée par erreur et remarquée trop tard, compte supprimé, extension détruite), le coffre est toujours là. Les scellés, c'est le chiffrement : même si quelqu'un ouvrait le coffre, il ne lirait rien sans la phrase secrète.
+
+| Ce qui est sauvegardé | Quand | Où | Combien de temps |
+|---|---|---|---|
+| La base (`pg_dump`, format « custom ») et les images (`api/uploads`) | Chaque nuit à **2 h 47 UTC** (3 h 47 l'hiver à Senlis), **avant** la purge | Bucket **privé** d'un **Cellar** (stockage S3 de Clever Cloud, à part de la base) | **30 jours**, et jamais moins des **7 dernières** copies |
+
+Les fichiers sont **chiffrés avant de partir** (AES-256-GCM) : le stockage ne voit jamais de données lisibles.
+
+### 6 bis.1 Créer le Cellar et le bucket
+
+1. **Create** → **an add-on** → **Cellar S3 storage** → région **Paris** → nom `senlis-sauvegardes-s3` → **relier à `senlis-api` seulement** (pas au site Static).
+   *Effet de la liaison* : l'API reçoit `CELLAR_ADDON_HOST`, `CELLAR_ADDON_KEY_ID` et `CELLAR_ADDON_KEY_SECRET`. Rien à recopier.
+2. Ouvrez l'extension → **Add-on dashboard** → nom du bucket `senlis-sauvegardes` → **Create bucket**.
+   - Les noms de bucket sont **partagés entre tous les clients** de Cellar : s'il est pris, choisissez `senlis-participatif-sauvegardes` (et reportez-le en 6 bis.2).
+   - Ne le rendez **jamais public**. Par défaut, il ne l'est pas.
+
+### 6 bis.2 La phrase secrète et les variables
+
+1. Dans votre terminal : `npm run secrets --prefix api`. Recopiez **`BACKUP_PASSPHRASE`** dans votre **gestionnaire de mots de passe**, **avant** toute autre chose.
+
+   > ⚠️ **Sans cette phrase, aucune sauvegarde n'est lisible**, pas même par Clever Cloud ni par le support. Ne la changez pas à la légère : les copies déjà faites restent chiffrées avec l'ancienne.
+   > Les autres valeurs affichées (`JWT_SECRET`, `ADMIN_PASSWORD`) sont **à ignorer** ici : ne les changez pas.
+
+2. **`senlis-api`** → **Environment variables** → ajoutez :
+
+```ini
+SENLIS_BACKUP_CRON="true"
+BACKUP_S3_BUCKET="senlis-sauvegardes"
+BACKUP_PASSPHRASE="<la phrase secrète>"
+```
+
+3. **Update changes**, puis **Restart**. Au démarrage, l'API vérifie cette configuration : s'il manque quelque chose, elle **refuse de démarrer** et l'écrit dans les **Logs** (« Sauvegarde : … manquant »), au lieu d'échouer en silence à 2 h 47.
+
+### 6 bis.3 Première sauvegarde, à la main
+
+Connectez-vous en SSH comme au § 5 (`ssh -t ssh@sshgateway-clevercloud-customers.services.clever-cloud.com <app_id de senlis-api>`), puis :
+
+```bash
+pg_dump --version                # doit afficher 16 ou plus (la version de la base)
+cd $APP_HOME/api
+npm run backup
+npm run backup -- --list
+exit
+```
+
+Résultat attendu :
+
+```
+💾 Sauvegarde — 2026-12-02T10:15:03.000Z
+   Base : postgres/senlis-2026-12-02T10-15-03Z.dump.enc (85,3 ko)
+   Images : uploads/senlis-2026-12-02T10-15-03Z.tar.gz.enc (1,2 Mo)
+   Anciennes sauvegardes effacées : 0
+✅ Terminée en 4,1 s (0 ancienne(s) effacée(s))
+```
+
+- Si `pg_dump --version` affiche **moins de 16** : cherchez une version plus récente avec `ls /usr/lib/postgresql/*/bin/pg_dump`, puis ajoutez `BACKUP_PG_DUMP="/usr/lib/postgresql/<version>/bin/pg_dump"` aux variables de l'API.
+- Les deux fichiers apparaissent aussi dans la console : extension Cellar → **Cellar Explorer**.
+
+**Le lendemain** : **Logs** de `senlis-api` vers **2 h 47 UTC** → les mêmes lignes « 💾 Sauvegarde … ✅ Terminée ». Puis, 30 minutes plus tard, la purge.
+
+### 6 bis.4 Essai de restauration (maintenant, puis tous les 3 mois)
+
+Une sauvegarde qu'on n'a jamais relue n'est pas une sauvegarde. L'essai se fait **sur votre ordinateur**, dans une base **jetable**, jamais sur la production.
+
+1. Ajoutez **temporairement** à `api/.env`. L'hôte et les clés se trouvent dans le tableau de bord de l'extension Cellar ; la phrase secrète, dans votre gestionnaire :
+
+```ini
+BACKUP_S3_ENDPOINT="https://cellar-c2.services.clever-cloud.com"
+BACKUP_S3_ACCESS_KEY_ID="<Key ID du Cellar>"
+BACKUP_S3_SECRET_ACCESS_KEY="<Key secret du Cellar>"
+BACKUP_S3_BUCKET="senlis-sauvegardes"
+BACKUP_PASSPHRASE="<la phrase secrète>"
+```
+
+2. Dans le terminal :
+
+```bash
+cd /var/www/html/Senlis-Participatif/api
+npm run backup -- --list
+npm run backup -- --download postgres/senlis-<date>.dump.enc
+npm run backup -- --download uploads/senlis-<date>.tar.gz.enc
+```
+
+   Les fichiers déchiffrés arrivent dans `api/` : `senlis-<date>.dump` et `senlis-<date>.tar.gz`. Le `.gitignore` de l'API les écarte : ils ne peuvent pas être commités par erreur.
+
+3. Restaurez dans une base jetable et comptez :
+
+```bash
+createdb -h localhost -U senlis senlis_restauration
+pg_restore --no-owner --no-privileges -h localhost -U senlis -d senlis_restauration senlis-<date>.dump
+psql -h localhost -U senlis -d senlis_restauration -c 'SELECT count(*) AS comptes FROM "User";' -c 'SELECT count(*) AS propositions FROM "Proposal";'
+tar -tzf senlis-<date>.tar.gz | head
+```
+
+   Les nombres doivent correspondre à ceux de l'administration du site.
+
+4. **Ménage (données personnelles !)** :
+
+```bash
+dropdb -h localhost -U senlis senlis_restauration
+rm senlis-*.dump senlis-*.tar.gz
+```
+
+   Retirez aussi les cinq lignes `BACKUP_*` de `api/.env`.
+
+5. Notez la date de l'essai et son résultat dans le document 31 (§ points à surveiller).
+
+### 6 bis.5 Restaurer la production (incident)
+
+**D'abord**, si l'incident a moins de 7 jours, préférez la copie de **Clever Cloud** : extension `senlis-pg` → **Backups** → choisir la date → **Restore**. Sinon :
+
+1. **Arrêtez** `senlis-api` (**Stop**), pour que personne n'écrive pendant la restauration.
+2. Sur votre ordinateur : étapes 1 et 2 du § 6 bis.4 (`--download` de la date voulue).
+3. Adresse de la base : extension `senlis-pg` → **Information** → `POSTGRESQL_ADDON_URI`. Puis :
+
+```bash
+pg_restore --clean --if-exists --no-owner --no-privileges --dbname "<POSTGRESQL_ADDON_URI>" senlis-<date>.dump
+```
+
+4. Les images : SSH sur `senlis-api` (§ 5), puis `cd $APP_HOME/api && npm run backup -- --download uploads/senlis-<date>.tar.gz.enc && tar -xzf senlis-<date>.tar.gz && rm senlis-<date>.tar.gz`. Le dossier `uploads/` est celui du FS Bucket.
+5. **Start** `senlis-api`, puis dans le même terminal SSH : `npm run purge` (les comptes devenus trop anciens depuis la copie sont traités).
+6. **RGPD** : un compte supprimé **à la demande de son titulaire** entre la date de la copie et la restauration **réapparaît**, car l'API n'en garde volontairement aucune trace. Prévenez la personne si vous la reconnaissez, et notez l'incident (registre 22, et notification à la CNIL sous 72 h si des données ont été perdues ou exposées).
+7. Ménage sur votre ordinateur comme au § 6 bis.4, étape 4.
+
+---
+
 ## 7. En cas de problème
 
 | Symptôme | Cause probable | Que faire |
@@ -283,6 +414,10 @@ Propagation : de quelques minutes à 24 h. Clever Cloud crée ensuite seul les c
 | Échec pendant `migrate:deploy` | Base non reliée, ou migration en erreur | Vérifier la liaison `senlis-pg` ; l'ancienne version reste en ligne en attendant |
 | Site en ligne, mais « Erreur réseau » partout | `VITE_API_URL` absente au moment du build, ou `CLIENT_URL` différente de l'adresse du site (CORS) | Corriger, puis **Rebuild and restart** du site |
 | 404 en rafraîchissant une page | `CC_STATIC_CADDYFILE` absent : Caddy n'est pas utilisé | Ajouter la variable, **Rebuild and restart** |
+| L'API refuse de démarrer : « Sauvegarde : … manquant » | `SENLIS_BACKUP_CRON=true` sans la configuration complète | § 6 bis.2 : `BACKUP_S3_BUCKET`, `BACKUP_PASSPHRASE` (32 caractères au moins), Cellar **relié** à l'API |
+| Sauvegarde : « pg_dump a échoué … server version mismatch » | `pg_dump` de la machine plus ancien que la base | § 6 bis.3 : `BACKUP_PG_DUMP` vers une version ≥ 16 |
+| Sauvegarde : `NoSuchBucket` / `AccessDenied` | Nom du bucket différent, ou Cellar relié à une autre application | Comparer `BACKUP_S3_BUCKET` au nom affiché dans le tableau de bord Cellar ; vérifier la liaison |
+| « Déchiffrement impossible : phrase secrète incorrecte ou fichier abîmé » | Mauvaise phrase (ou espace en trop), ou fichier incomplet | Recopier la phrase depuis le gestionnaire ; retélécharger le fichier |
 | Images disparues après un déploiement | FS Bucket non monté | Vérifier `CC_FS_BUCKET` (chemin `/api/uploads`, hôte exact) et la liaison |
 | Emails en indésirables | Domaine non authentifié dans Brevo, ou expéditeur d'un autre domaine (`@free.fr`) | § 2 bis : domaine authentifié, expéditeur `no-reply@senlis-participatif.fr` |
 | Clé SMTP introuvable dans Brevo | Créée dans un autre compte Brevo | Comparer l'identifiant SMTP de Brevo et `SMTP_USER` (§ 2 bis) |
@@ -293,6 +428,6 @@ Propagation : de quelques minutes à 24 h. Clever Cloud crée ensuite seul les c
 
 ## 8. Ce qui vient ensuite
 
-- **S5-23** : sauvegarde quotidienne de PostgreSQL vers un stockage séparé, rétention 30 jours (Clever Cloud garde 7 jours pour les bases, 72 h pour les FS Buckets).
+- ~~**S5-23**~~ : sauvegarde quotidienne chiffrée de la base et des images vers Cellar, 30 jours → **§ 6 bis**.
 - **S5-24** : en-têtes de sécurité du site (CSP, HSTS) dans `client/Caddyfile`, alertes d'exploitation.
 - **S5-26 / S5-27** : référencement (`robots.txt`, `sitemap.xml`, Search Console avec validation DNS chez OVH).

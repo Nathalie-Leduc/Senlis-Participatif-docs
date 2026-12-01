@@ -5,6 +5,7 @@ Toutes les évolutions notables du projet sont documentées ici.
 ## [Non publié] — Sprint 5bis
 
 ### Ajouté
+- **Sauvegardes** (S5-23) : document 34 **§ 6 bis** (Cellar et bucket, phrase secrète, variables, première sauvegarde par SSH, vérification du lendemain, **essai de restauration** trimestriel dans une base jetable, restauration de la production après incident, dépannage) ; registre 22 (fiche 4 : sauvegardes 30 jours, finalité restauration, comptes supprimés entre la copie et une restauration) ; document 21 § 8.3 (« Récupérer ») ; document 06 (Cellar) ; kanban (S5-22 ✅, S5-23 🟡)
 - **Retirer l'image d'une proposition** (recette du 01/12) : document 01 (route `DELETE /proposals/:id/image`), document 03 (action `PROPOSAL_IMAGE_REMOVED` du journal), document 31 (défaut de recette)
 - **Faille `cross-spawn` corrigée** (01/12, CI bloquée) : document 31 § 3 (tableau des dépendances)
 - **Lecture au survol des champs** (recette du 01/12) : registre 22 (fiche 5 et historique), document 33 (garde-fous), document 31 (défauts de recette)

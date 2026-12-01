@@ -12,7 +12,7 @@ flowchart LR
         M["Application mobile<br/>(évolution future)"]
     end
 
-    subgraph API ["API Node.js 22 / Express 5 — api.senlis-participatif.fr/api/v1"]
+    subgraph API ["API Node.js 24 / Express 5 — api.senlis-participatif.fr/api/v1"]
         direction TB
         SEC["Chaîne de middlewares<br/>Helmet · CORS · rate limit<br/>JWT (+ 2FA admin) · validation Zod"]
         CTRL["Contrôleurs<br/>(logique métier)"]
@@ -25,6 +25,7 @@ flowchart LR
     end
 
     DB[("PostgreSQL managé<br/>Clever Cloud (Paris)<br/>contraintes d'unicité + transactions")]
+    BK[("Cellar (S3, Paris)<br/>sauvegardes chiffrées<br/>30 jours — S5-23")]
 
     subgraph Externes ["Services externes"]
         direction TB
@@ -42,6 +43,7 @@ flowchart LR
     R -- "autocomplétion ville" --> GEO
     LIB -- "Nodemailer" --> SMTP
     PR --> DB
+    DB -. "pg_dump nocturne, chiffré" .-> BK
 ```
 
 ## Lecture du diagramme
@@ -54,4 +56,4 @@ flowchart LR
 
 **La carte ne coûte rien au serveur.** Les tuiles OpenStreetMap, les contours IRIS et les suggestions de villes sont chargés directement par le navigateur : l'API n'est sollicitée que pour les données métier. Contrepartie RGPD à assumer : l'adresse IP du visiteur est vue par OSM et par la DINUM — c'est mentionné dans la politique de confidentialité.
 
-**Environnements.** Développement : `docker compose` (PostgreSQL, et API en option) + `vite dev`, emails capturés par Mailtrap, deux bases distinctes (dev et test). Production : Clever Cloud (France, ISO 27001, hors Cloud Act) — l'API est déployée par `git push` sans Docker, le client comme site statique avec redirection SPA vers `index.html`. **S5-22** : le site est servi par Caddy (`client/Caddyfile`) ; les images de l'API vivent dans un **FS Bucket** (disque persistant), car le disque d'une application est effacé à chaque déploiement ; la purge RGPD tourne chaque nuit (`clevercloud/cron.json`) ; les migrations s'appliquent avant chaque démarrage. Procédure : document 34.
+**Environnements.** Développement : `docker compose` (PostgreSQL, et API en option) + `vite dev`, emails capturés par Mailtrap, deux bases distinctes (dev et test). Production : Clever Cloud (France, ISO 27001, hors Cloud Act) — l'API est déployée par `git push` sans Docker, le client comme site statique avec redirection SPA vers `index.html`. **S5-22** : le site est servi par Caddy (`client/Caddyfile`) ; les images de l'API vivent dans un **FS Bucket** (disque persistant), car le disque d'une application est effacé à chaque déploiement ; la purge RGPD tourne chaque nuit (`clevercloud/cron.json`) ; **S5-23** : juste avant, la base et les images sont sauvegardées, chiffrées, dans un Cellar (stockage S3 séparé, 30 jours) ; les migrations s'appliquent avant chaque démarrage. Procédure : document 34.

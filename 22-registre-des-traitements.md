@@ -63,6 +63,7 @@
 | Données | Adresse IP (rate limiting, journaux techniques de l'hébergeur — adresses email masquées dans les journaux applicatifs), code de connexion admin (empreinte, 10 min, 5 essais), jeton « appareil de confiance » (1 h), numéro de version des sessions, nombre d'essais de connexion manqués par compte (empreinte HMAC de l'adresse, jamais l'adresse en clair — S5R-13b), date du dernier changement de mot de passe (rappel annuel, équipe seulement) |
 | Destinataires | Éditrice, Clever Cloud |
 | Durée | Codes et jetons : jusqu'à expiration ; compteurs d'essais de connexion : 1 heure, effacés chaque nuit ; journaux : 1 an au plus |
+| Sauvegardes (S5-23) | Copie **chiffrée** (AES-256-GCM) de toute la base et des images, chaque nuit, dans un stockage séparé (Cellar, Clever Cloud, Paris) : **30 jours** (au moins les 7 dernières copies), plus la copie interne de Clever Cloud (7 jours). Seule finalité : **restaurer** après un incident. Une donnée effacée (compte supprimé, purge) disparaît donc des sauvegardes au plus tard 30 jours après. Après une restauration : purge relancée ; un compte supprimé à la demande de son titulaire entre la copie et la restauration réapparaîtrait (aucune trace n'en est gardée) → traité au cas par cas (document 34 § 6 bis.5) |
 | Journal d'administration | Actions des comptes admin et Admin-test (connexions, rôles, propositions, enquêtes) — pseudo, date, objet visé ; conservé 6 mois (S5A-06) |
 
 ## Fiche 5 — Lecture au survol avec voix naturelles (S5R2-07)
@@ -90,7 +91,7 @@
 
 | Sous-traitant | Prestation | Garantie contractuelle |
 |---|---|---|
-| Clever Cloud SAS, 4 rue Voltaire, 44000 Nantes | Hébergement (API, base PostgreSQL, site) | Accord de traitement des données (DPA) intégré aux CGU — ISO 27001, données en France |
+| Clever Cloud SAS, 4 rue Voltaire, 44000 Nantes | Hébergement (API, base PostgreSQL, site) et stockage des sauvegardes chiffrées (Cellar, S5-23) | Accord de traitement des données (DPA) intégré aux CGU — ISO 27001, données en France |
 | Sendinblue SAS (Brevo), 17 rue Salneuve, 75017 Paris | Emails transactionnels | DPA intégré aux conditions d'utilisation — suivi d'ouverture désactivé |
 | Microsoft Ireland Operations Ltd (Azure AI Speech), région France Central | Voix naturelles de la lecture au survol (fiche 5) — offre gratuite F0 | Accord de traitement des données Microsoft (DPA, *Products and Services Data Protection Addendum*) ; Microsoft Corporation certifiée Data Privacy Framework UE–États-Unis — procédure : document 33 |
 
@@ -107,3 +108,4 @@
 | 18/11/2026 | Fiche 5 : lecture au survol avec voix naturelles (S5R2-07) — Microsoft (Azure AI Speech, France Central) ajouté aux sous-traitants ; texte public seulement, jamais les pages de compte ni les champs saisis ; politique de confidentialité mise à jour (destinataires, `senlis:lecture`) |
 | 01/12/2026 | Fiche 5 : les champs de formulaire sont **décrits** (nom, indication grisée, choix proposés) pour la lecture au survol ; leur contenu (texte tapé, choix fait) n'est toujours jamais envoyé ; politique de confidentialité précisée |
 | 23/11/2026 | Fiche 1 : second email d'avertissement (« dernier rappel ») 7 jours avant la suppression d'un compte inactif (S5R2-09) ; la suppression exige les deux emails envoyés ; politique de confidentialité mise à jour |
+| 01/12/2026 | Fiche 4 : sauvegardes chiffrées quotidiennes (S5-23) — 30 jours, stockage Cellar (Clever Cloud, déjà sous-traitant), finalité restauration seulement ; comptes supprimés entre la copie et une restauration traités au cas par cas |

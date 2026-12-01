@@ -235,7 +235,7 @@ Le CSF 2.0 (février 2024) range la sécurité en six fonctions. Il ne fixe pas 
 | **Protéger** | Authentification (§ 8.1), 2FA de l'équipe, Helmet, CORS, limitation des requêtes, validation Zod, moindre privilège | Écarts du § 8.1 ; CSP / HSTS du site (S5-24) |
 | **Détecter** | Journal d'administration (6 mois), journaux serveur sans donnée sensible | Alerte sur des échecs de connexion en série (avec la limite par compte) |
 | **Répondre** | — | **Procédure de violation de données** : qui prévient, notification CNIL sous 72 h (RGPD art. 33), information des personnes |
-| **Récupérer** | Migrations versionnées, seed de production | Vérifier les sauvegardes de la base chez l'hébergeur et faire **un essai de restauration** (S5-22) |
+| **Récupérer** | Migrations versionnées, seed de production ; **sauvegardes chiffrées quotidiennes** hors de la base, 30 jours (S5-23, document 34 § 6 bis) | **Essai de restauration** tous les 3 mois (document 34 § 6 bis.4) |
 
 ### 8.4 Mots de passe divulgués — évaluation
 
