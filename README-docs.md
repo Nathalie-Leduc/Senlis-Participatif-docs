@@ -57,14 +57,17 @@ Parcours conseillé : **01** (le pourquoi et le quoi) → **02-03** (les donnée
 ## Régénérer les PNG des diagrammes
 
 ```bash
-# Une fois : l'outil officiel Mermaid en ligne de commande
-npm install -g @mermaid-js/mermaid-cli
+# Une fois : l'outil Mermaid en ligne de commande (mmdc)
+sudo snap install mermaid-cli
+# (ou, sans rien installer : remplacer « mmdc » par « npx -y @mermaid-js/mermaid-cli »)
 
-# Puis, pour chaque document : extraire le bloc mermaid, puis l'exporter
+# Puis, pour chaque document (exemple : le 06) — un seul bloc mermaid par fichier :
 awk '/^```mermaid/{f=1;next} /^```/{f=0} f' 06-diagramme-architecture.md > ~/06.mmd
-awk '/^```mermaid/{f=1;next} /^```/{f=0} f' 06-diagramme-architecture.md > ~/06.mmd
+mmdc -i ~/06.mmd -o ~/06-Diagramme-architecture.png -b white -w 2000
 mv ~/06-Diagramme-architecture.png .
-mv ~/06-Diagramme-architecture.png .
+rm ~/06.mmd
 ```
+
+> 💡 **Pourquoi passer par `~` ?** Installé par **snap**, `mmdc` vit dans une bulle : il a son propre `/tmp` (il ne voit pas celui du terminal) et ne lit et n'écrit que dans le dossier personnel. D'où « Input file "/tmp/06.mmd" doesn't exist ». Avec la version 12 (par `npx`), `-w 2000` n'existe plus : utiliser `-s 2`.
 
 Alternative sans installation : coller le bloc dans [mermaid.live](https://mermaid.live) puis « Export PNG ».
