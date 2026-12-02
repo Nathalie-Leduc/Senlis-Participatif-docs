@@ -174,7 +174,7 @@ Segmenter par profil (ex. « salarié·e·s de la Zone industrielle ») peut pro
 | Tuiles `{s}.tile.openstreetmap.org` | Sous-domaines dépréciés par OSM | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` |
 | `docker-compose.yml` : API sans `JWT_SECRET` ; PostgreSQL exposé sur toutes les interfaces | L'API plante au démarrage (`validateEnv`) ; base joignable depuis le réseau local | Ajouter les variables ; `127.0.0.1:5432:5432` |
 | `Dockerfile` : `npm ci --omit=dev` alors que `postinstall` appelle `prisma` (devDependency) ; conteneur en root | Build cassé ; principe du moindre privilège non respecté (ANSSI) | Build multi-étapes + `USER node` (Docker = dev uniquement, Clever Cloud déploie sans Docker) |
-| Pas d'en-têtes de sécurité sur le site statique (CSP, HSTS…) | Helmet ne protège que l'API | Configuré avec l'hébergeur en S5-24 |
+| Pas d'en-têtes de sécurité sur le site statique (CSP, HSTS…) | Helmet ne protège que l'API | ✅ **S5-24** : `client/Caddyfile` (HSTS, CSP, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, `X-Frame-Options`, COOP), § 7 ter |
 
 ---
 
@@ -184,7 +184,36 @@ Segmenter par profil (ex. « salarié·e·s de la Zone industrielle ») peut pro
 
 Corrigé lors de cette revue : fiche du compte envoyée au navigateur par **liste blanche** unique (A01) ; **404 en JSON** pour une adresse d'API inconnue (A02) ; audit de la CI **bloquant dès « élevé »** (A03) ; **`JWT_SECRET` d'au moins 32 caractères** exigé en production (A04) ; CI en **moindre privilège** (A08) ; perte de connexion à la base **journalisée** (A09) ; faux fichier image → **400** au lieu de 500, et **arrêt propre** du serveur (A10).
 
-Restent, déjà planifiés : CSP, HSTS et alertes d'exploitation (**S5-24**) ; changement des secrets provisoires (**S5-22**). Risque accepté inchangé : énumération des comptes à l'inscription (§ 3.3).
+~~Restent : CSP, HSTS (S5-24) ; secrets provisoires (S5-22)~~ → faits (S5-22 le 30/11, S5-24 le 02/12 : § 7 ter). Risque accepté inchangé : énumération des comptes à l'inscription (§ 3.3).
+
+---
+
+## 7 ter. Chiffrement des flux et des données au repos — S5-24 *(02/12/2026)*
+
+### Les flux
+
+| Liaison | Protection | État |
+|---|---|---|
+| Navigateur → site | HTTPS (Let's Encrypt), **HSTS** un an + sous-domaines, redirection HTTP → HTTPS (Caddy + « Force HTTPS ») | ✅ |
+| Navigateur → API | HTTPS, HSTS (Helmet), « Force HTTPS » | ✅ |
+| Contenu de la page | **CSP** : scripts et styles du site seulement, appels vers l'API et `geo.api.gouv.fr`, images de l'API et d'OpenStreetMap, aucun cadre ni objet ; vérifiée sur 25 pages avec Chrome (0 violation) et par `client/src/csp.test.js` | ✅ |
+| API → Brevo (emails) | STARTTLS **obligatoire** en production (`requireTLS`) : sans chiffrement, rien ne part | ✅ |
+| API → Azure (voix), API → Cellar (sauvegardes), sauvegarde → `pg_dump` | HTTPS / TLS | ✅ |
+| API → PostgreSQL | Non chiffrée tant que l'adresse ne le demande pas (`pg`) | ⏳ diagnostic (document 34 § 6 ter.3), puis S5-24 partie 2 |
+
+### Les données au repos
+
+Le site applique d'abord la **minimisation** : ni nom, ni adresse, ni téléphone ne sont demandés.
+
+| Donnée | Protection | Commentaire |
+|---|---|---|
+| Mots de passe | Haché **Argon2id** (64 Mio, 3 passes) | Irréversible : même la base volée ne les révèle pas |
+| Jetons (vérification d'email, mot de passe oublié…) | Seule leur empreinte **SHA-256** est stockée | Un jeton lu dans la base ne sert à rien |
+| Compteurs anti-force brute | Clé = **HMAC** de l'email | L'email n'y apparaît pas |
+| Sauvegardes | **AES-256-GCM** avant de quitter la base (S5-23) | La phrase secrète n'est jamais dans le stockage |
+| Email, pseudo, situation, réponses aux enquêtes | En clair dans la base | Nécessaires au service (envoi d'emails, unicité, statistiques). Chiffrer l'email champ par champ imposerait une empreinte supplémentaire pour la recherche et une gestion de clé, pour un gain faible tant que l'accès à la base est réservé à l'API |
+| Disque de la base | **Non chiffré sur le plan DEV** | Le chiffrement du disque (LUKS, AES-XTS) n'existe que sur les plans **dédiés** de Clever Cloud : à demander avec le passage au plan dédié, avant S5-25 |
+| Images des propositions (FS Bucket) | Non chiffrées | Publiques par nature |
 
 ---
 

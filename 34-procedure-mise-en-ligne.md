@@ -414,6 +414,55 @@ gunzip -c senlis-<date>.sql.gz | psql -v ON_ERROR_STOP=1 "<POSTGRESQL_ADDON_URI>
 
 ---
 
+## 6 ter. Sécurité des échanges (S5-24)
+
+🎓 **Analogie** : le HTTPS est l'enveloppe fermée ; **HSTS** dit au navigateur « n'accepte plus jamais d'enveloppe ouverte de ma part » ; la **CSP** est la liste des seuls fournisseurs autorisés à livrer quelque chose dans la page.
+
+Les en-têtes sont posés **par le code** : `client/Caddyfile` pour le site, Helmet pour l'API. Il reste une case à cocher par application.
+
+### 6 ter.1 « Force HTTPS »
+
+Pour **`senlis-site`** puis pour **`senlis-api`** : **Information** → cocher **Force HTTPS** → **Save**. Toute visite en `http://` est alors renvoyée vers `https://` (301). Le `Caddyfile` fait la même chose pour le site, en doublon volontaire.
+
+### 6 ter.2 Vérifier
+
+Après le déploiement de `main` (S5-24), dans le terminal :
+
+```bash
+curl -sI http://senlis-participatif.fr | grep -iE "^HTTP|^location"
+curl -sI https://senlis-participatif.fr | grep -iE "strict-transport|content-security|x-frame|referrer"
+curl -sI https://api.senlis-participatif.fr/api/v1/health | grep -iE "strict-transport|x-powered"
+```
+
+Attendu :
+- la première commande : `301` puis `location: https://senlis-participatif.fr/` ;
+- la deuxième : les quatre en-têtes ;
+- la troisième : `strict-transport-security: max-age=31536000; includeSubDomains`, et **aucun** `x-powered-by`.
+
+Puis, dans le navigateur : ouvrir le site, **F12** → onglet **Console**, et parcourir les pages (connectée en administratrice : propositions, enquêtes, statistiques, parkings, quartiers). **Aucune ligne rouge « Content Security Policy »** ne doit apparaître. Pour une note globale : [developer.mozilla.org/observatory](https://developer.mozilla.org/en-US/observatory) avec `senlis-participatif.fr`.
+
+> ⚠️ **HSTS est une promesse d'un an** : un navigateur venu une fois refusera le site en HTTP pendant un an. Sans conséquence ici (tout est en HTTPS), mais à savoir : impossible de « revenir » au HTTP. Le préchargement HSTS dans les navigateurs (`preload`) n'est **pas** activé : c'est quasi irréversible, à décider plus tard.
+
+### 6 ter.3 Diagnostic : la liaison API ↔ base est-elle chiffrée ?
+
+Par défaut, la bibliothèque `pg` de l'API **ne chiffre pas** sa connexion à PostgreSQL si l'adresse ne le demande pas. Par SSH sur `senlis-api` (§ 5) :
+
+```bash
+psql "$POSTGRESQL_ADDON_URI" -c "SELECT a.pid, s.ssl, s.version FROM pg_stat_ssl s JOIN pg_stat_activity a USING (pid) WHERE a.usename = current_user;"
+psql "$POSTGRESQL_ADDON_URI?sslmode=verify-full&sslrootcert=system" -c "SELECT 'certificat reconnu' AS verification;"
+```
+
+- La première liste les connexions ouvertes : celles de l'API **et** celle de `psql`. La colonne `ssl` dit si chacune est chiffrée (`t` = oui, `f` = non).
+- La seconde vérifie que le certificat du serveur est reconnu (comme celui d'un site web). Une erreur `certificate verify failed` signifie qu'il ne l'est pas.
+
+Le réglage définitif (S5-24, partie 2) dépend de ces deux réponses.
+
+### 6 ter.4 Données « au repos »
+
+Inventaire et protections : document 21 § 7 ter. À retenir pour la console : le **chiffrement du disque** de la base n'existe que sur un **plan dédié** (LUKS, AES-XTS), à demander lors du passage du plan DEV au plan dédié (§ 3.1).
+
+---
+
 ## 7. En cas de problème
 
 | Symptôme | Cause probable | Que faire |
@@ -425,6 +474,9 @@ gunzip -c senlis-<date>.sql.gz | psql -v ON_ERROR_STOP=1 "<POSTGRESQL_ADDON_URI>
 | Aucune sauvegarde la nuit (rien de daté vers 2 h 47 dans `--list`), alors que `npm run backup` à la main fonctionne | `SENLIS_BACKUP_CRON` absente ou **mal orthographiée** (vécu le 02/12 : `SENLIS_BACKUP_CRO`) : `backup.sh` s'arrête alors **sans rien dire**, c'est le garde-fou du site Static | SSH : `echo "[$SENLIS_BACKUP_CRON]"` doit afficher `[true]` ; `crontab -l` doit lister `backup.sh` ; `bash -l $APP_HOME/clevercloud/backup.sh` doit afficher « 💾 Sauvegarde … ✅ » |
 | L'API refuse de démarrer : « Sauvegarde : … manquant » | `SENLIS_BACKUP_CRON=true` sans la configuration complète | § 6 bis.2 : `BACKUP_S3_BUCKET`, `BACKUP_PASSPHRASE` (32 caractères au moins), Cellar **relié** à l'API |
 | Sauvegarde : « permission denied for table pg_database » | Plan **DEV** : table système interdite ; ancienne version de la sauvegarde (format « custom ») | Déployer `main` à jour (format SQL, correctif du 01/12) |
+| Une page du site s'affiche mal ou un bouton ne fait rien ; la console (F12) montre « Refused to … because it violates the following Content Security Policy directive » | Le site utilise une source absente de la CSP (nouveau site tiers, balise style en ligne…) | Ajouter la source à la bonne directive de `client/Caddyfile` (ou déplacer le style dans `client/src/styles/`) ; `client/src/csp.test.js` doit rester vert |
+| Démarrage de l'API : « ⚠️ Variable inconnue « … » : faute de frappe ? » | Une variable `SENLIS_…` ou `BACKUP_…` mal orthographiée | La renommer comme indiqué dans le message, **Restart** |
+| Plus aucun email ne part en production après S5-24 ; journaux : « … STARTTLS … » ou « requireTLS » | Le serveur SMTP ne propose pas le chiffrement (mauvais hôte ou port) | `SMTP_HOST=smtp-relay.brevo.com`, `SMTP_PORT=587` |
 | Restauration : « droit refusé pour créer l'extension « autoinc » » | Sauvegarde faite **avant** le correctif du 01/12 au soir : elle contient les extensions préinstallées par Clever Cloud, que seul un super-utilisateur peut recréer | Pour cette copie-là : restaurer en super-utilisateur (`gunzip -c … \| sudo -u postgres psql -v ON_ERROR_STOP=1 -d senlis_restauration`). Les sauvegardes suivantes ne contiennent que le schéma `public` |
 | Restauration : « la relation « public.spatial_ref_sys » n'existe pas » | Sauvegarde faite **avant** le second correctif du 01/12 : elle contient les données de la table de **PostGIS** (extension installée par Clever Cloud), pas l'extension | Pour cette copie-là : restaurer sans arrêt sur erreur (`gunzip -c … \| psql -h localhost -U senlis -d senlis_restauration`, **sans** `-v ON_ERROR_STOP=1`) — seule cette ligne échoue. Les sauvegardes suivantes excluent automatiquement les tables des extensions |
 | Sauvegarde : « pg_dump a échoué … server version mismatch » | `pg_dump` de la machine plus ancien que la base | § 6 bis.3 : `BACKUP_PG_DUMP` vers une version ≥ 16 |
@@ -440,6 +492,7 @@ gunzip -c senlis-<date>.sql.gz | psql -v ON_ERROR_STOP=1 "<POSTGRESQL_ADDON_URI>
 
 ## 8. Ce qui vient ensuite
 
+- **S5-24, partie 2** : chiffrement de la liaison API ↔ base, selon le diagnostic du § 6 ter.3.
 - ~~**S5-23**~~ : sauvegarde quotidienne chiffrée de la base et des images vers Cellar, 30 jours → **§ 6 bis**.
 - **S5-24** : en-têtes de sécurité du site (CSP, HSTS) dans `client/Caddyfile`, alertes d'exploitation.
 - **S5-26 / S5-27** : référencement (`robots.txt`, `sitemap.xml`, Search Console avec validation DNS chez OVH).

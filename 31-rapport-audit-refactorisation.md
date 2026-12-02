@@ -176,7 +176,8 @@ Correctifs :
 | Un échec isolé de `surveys.test.js` (« option qui n'appartient pas à la question ») | Survenu une fois juste après un redémarrage de PostgreSQL, **non reproduit** (15 essais sur 15 réussis) | S'il revient : relever le code HTTP reçu |
 | Double appel des effets en développement | Normal avec `StrictMode` (React monte, démonte, remonte) | — |
 | Secrets provisoires | `JWT_SECRET`, mots de passe de démonstration | **S5-22**, avant la mise en ligne |
-| CSP, HSTS, alertes d'exploitation | Côté hébergeur | **S5-24** |
+| ~~CSP, HSTS~~ | ✅ S5-24 (02/12) : `client/Caddyfile`, vérifiés avec Chrome ; garde-fou `client/src/csp.test.js` | À chaque nouveau site tiers : l'ajouter à la CSP |
+| Liaison API ↔ PostgreSQL | Pas encore chiffrée (diagnostic du document 34 § 6 ter.3) | **S5-24 partie 2** |
 | `robots.txt` (SEO 91) | Prévu au référencement | **S5-26** |
 | **Essai de restauration des sauvegardes** (S5-23) | Dernier essai : **02/12/2026, réussi** (sauvegarde du jour restaurée dans une base jetable : 16 tables, clés et index recréés, 2 comptes et 1 proposition comme en ligne) | **Tous les 3 mois** (document 34 § 6 bis.4) — prochain : début mars 2027 |
 | Plan **DEV** de PostgreSQL | Aucune sauvegarde de Clever Cloud, aucun engagement de service, tables système interdites | Passer à un plan dédié avant **S5-25** (décision de coût, avec la mairie) |
