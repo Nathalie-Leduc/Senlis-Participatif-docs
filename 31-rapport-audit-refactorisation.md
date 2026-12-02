@@ -178,6 +178,8 @@ Correctifs :
 | Secrets provisoires | `JWT_SECRET`, mots de passe de démonstration | **S5-22**, avant la mise en ligne |
 | CSP, HSTS, alertes d'exploitation | Côté hébergeur | **S5-24** |
 | `robots.txt` (SEO 91) | Prévu au référencement | **S5-26** |
+| **Essai de restauration des sauvegardes** (S5-23) | Dernier essai : **02/12/2026, réussi** (sauvegarde du jour restaurée dans une base jetable : 16 tables, clés et index recréés, 2 comptes et 1 proposition comme en ligne) | **Tous les 3 mois** (document 34 § 6 bis.4) — prochain : début mars 2027 |
+| Plan **DEV** de PostgreSQL | Aucune sauvegarde de Clever Cloud, aucun engagement de service, tables système interdites | Passer à un plan dédié avant **S5-25** (décision de coût, avec la mairie) |
 | Mode `vmThreads` | Un test qui échouerait **seulement** dans ce mode (souvent un `instanceof` entre deux bacs à sable) | Comparer avec `npx vitest run --pool=threads` |
 
 ---
@@ -188,4 +190,5 @@ Correctifs :
 2. **Une montée de version majeure se lit dans le guide de migration**, pas seulement dans le résultat des tests.
 3. **Les parcours « aller-retour »** (revenir en arrière, revenir sur une page déjà vue) sont ceux qui cachent le plus de défauts : la recette humaine reste irremplaçable.
 4. **Une copie qui « ne fait que recopier » finit toujours par diverger** : la fiche du compte avait déjà trois versions. Pour ce qui sort du serveur, une liste blanche unique.
-5. **Mesurer avant de corriger** : Lighthouse a désigné le pied de page comme coupable des décalages, alors que la vraie cause était la carte, au-dessus.
+5. **Une sauvegarde n'existe qu'une fois relue** (S5-23, 01–02/12) : la première fonctionnait en test, mais l'essai de restauration a révélé trois défauts propres à l'hébergeur (table système interdite, extensions préinstallées, table de PostGIS), puis une variable mal orthographiée (`SENLIS_BACKUP_CRO`) qui désactivait **en silence** la sauvegarde nocturne. Chacun aurait été découvert le jour d'un incident.
+6. **Mesurer avant de corriger** : Lighthouse a désigné le pied de page comme coupable des décalages, alors que la vraie cause était la carte, au-dessus.
