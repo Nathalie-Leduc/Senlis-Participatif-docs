@@ -5,6 +5,7 @@ Toutes les évolutions notables du projet sont documentées ici.
 ## [Non publié] — Sprint 5bis
 
 ### Ajouté
+- **S5-24 terminée** (02/12) : kanban ✅ ; polices plus préchargées (Firefox les téléchargeait deux fois) ; document 31 : leçon « tester dans plusieurs navigateurs »
 - **Liaison API ↔ base chiffrée** (S5-24 partie 2) : document 34 (`DATABASE_SSL="require"` au § 3.3, résultat du diagnostic et vérification au § 6 ter.3, ligne de dépannage), document 21 § 7 ter, document 31, kanban
 - **Limite de connexions du plan DEV** (recette du 02/12 : parkings absents de la carte, erreurs 500) : document 34 (`DATABASE_POOL_MAX="2"` au § 3.3, encadré du plan DEV, ligne de dépannage), document 31 (points à surveiller)
 - **Sécurité des échanges** (S5-24 partie 1) : document 34 **§ 6 ter** (cases « Force HTTPS », vérification des en-têtes avec `curl` et la console du navigateur, diagnostic de la liaison API ↔ base, données au repos) et trois lignes de dépannage (CSP, variable inconnue, emails bloqués faute de chiffrement) ; document 21 **§ 7 ter** (tableau des flux, inventaire des données au repos) et § 7 mis à jour ; document 31 (points à surveiller) ; kanban (S5-24 🟡)
