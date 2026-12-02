@@ -130,7 +130,7 @@ Console : https://console.clever-cloud.com. Région : **Paris (par)** partout.
 
 **Create** → **an add-on** → **PostgreSQL** → plus petit plan (DEV, gratuit — voir l'encadré) → version **16** (celle du développement) → région **Paris** → nom `senlis-pg`.
 
-> ⚠️ **Plan DEV** (celui de la production au 01/12/2026) : gratuit, mais « pour tester » selon Clever Cloud — **pas de sauvegarde de leur côté**, pas d'engagement de service, et certaines tables système sont interdites (la sauvegarde S5-23 en tient compte). La sauvegarde du § 6 bis est donc la **seule** copie de la base. Avant d'annoncer le site au public (S5-25), passer à un **plan dédié** (le plus petit suffit) : extension `senlis-pg` → **Migration / Upgrade** → choisir le plan. C'est une décision de coût, à prendre avec la mairie.
+> ⚠️ **Plan DEV** (celui de la production au 01/12/2026) : gratuit, mais « pour tester » selon Clever Cloud — **pas de sauvegarde de leur côté**, **5 connexions simultanées au plus** (d'où `DATABASE_POOL_MAX="2"`, § 3.3), pas d'engagement de service, et certaines tables système sont interdites (la sauvegarde S5-23 en tient compte). La sauvegarde du § 6 bis est donc la **seule** copie de la base. Avant d'annoncer le site au public (S5-25), passer à un **plan dédié** (le plus petit suffit) : extension `senlis-pg` → **Migration / Upgrade** → choisir le plan. C'est une décision de coût, à prendre avec la mairie.
 
 ### 3.2 FS Bucket (images)
 
@@ -151,6 +151,8 @@ CC_RUN_COMMAND="npm run start --workspace api"
 CC_PRE_RUN_HOOK="npm run migrate:deploy --workspace api"
 CC_FS_BUCKET="/api/uploads:<hôte du FS Bucket noté en 3.2>"
 SENLIS_PURGE_CRON="true"
+DATABASE_POOL_MAX="2"
+DATABASE_SSL="require"
 PORT="8080"
 TRUST_PROXY="1"
 CLIENT_URL="https://senlis-participatif.fr"
@@ -175,6 +177,8 @@ ADMIN_PASSWORD="<généré à l'étape 2 — à SUPPRIMER après l'étape 5>"
 | `CC_PRE_RUN_HOOK` | Applique les migrations **avant** chaque démarrage. S'il échoue, le déploiement échoue et l'ancienne version reste en ligne |
 | `CC_FS_BUCKET` | Monte le FS Bucket sur `api/uploads`, là où l'API range les images |
 | `SENLIS_PURGE_CRON` | Seule l'API lance la purge nocturne (`clevercloud/purge.sh`) |
+| `DATABASE_SSL` | Chiffre la liaison entre l'API et la base (TLS). `require` : chiffré, sans vérifier le certificat — celui de Clever Cloud n'est pas signé par une autorité publique (diagnostic du § 6 ter.3) |
+| `DATABASE_POOL_MAX` | Connexions simultanées de l'API à la base. Le plan **DEV** n'en autorise que **5 au total** : 2 pour l'API laissent de la place à un déploiement (ancienne et nouvelle instance quelques secondes ensemble), à la sauvegarde et à `psql`. Les requêtes en trop attendent leur tour (quelques millisecondes). À retirer avec un plan dédié (75 connexions) |
 | `DATABASE_URL` | **À ne pas saisir** : la base reliée fournit `POSTGRESQL_ADDON_URI`, lue à défaut (`api/src/lib/databaseUrl.js`) |
 
 > ⚠️ Au démarrage, l'API **refuse de se lancer** si un réglage de production manque ou est dangereux (`JWT_SECRET` de moins de 32 caractères, SMTP de Mailtrap, `CLIENT_URL` en `localhost`…) : le message apparaît dans les **Logs**.
@@ -455,7 +459,18 @@ psql "$POSTGRESQL_ADDON_URI?sslmode=verify-full&sslrootcert=system" -c "SELECT '
 - La première liste les connexions ouvertes : celles de l'API **et** celle de `psql`. La colonne `ssl` dit si chacune est chiffrée (`t` = oui, `f` = non).
 - La seconde vérifie que le certificat du serveur est reconnu (comme celui d'un site web). Une erreur `certificate verify failed` signifie qu'il ne l'est pas.
 
-Le réglage définitif (S5-24, partie 2) dépend de ces deux réponses.
+**Résultat du 02/12/2026** : la base accepte **TLS 1.3** ; le certificat n'est **pas reconnu** (`certificate verify failed`). D'où le réglage de la partie 2 :
+
+1. `senlis-api` → **Variables d'environnement** → `DATABASE_SSL` = `require` → **Update changes** (avant la fusion dans `main` du code S5-24 partie 2).
+2. Après le déploiement, par SSH, juste après avoir ouvert une page du site (les connexions de l'API restent ouvertes 10 s) :
+
+```bash
+psql "$POSTGRESQL_ADDON_URI" -c "SELECT a.pid, s.ssl, s.version, a.application_name FROM pg_stat_ssl s JOIN pg_stat_activity a USING (pid) WHERE a.usename = current_user;"
+```
+
+   Toutes les lignes doivent afficher `t` et `TLSv1.3`, celles de l'API comprises (en plus de celle de `psql`). Une ligne `f` : `DATABASE_SSL` absente ou mal orthographiée (l'API l'écrit aussi au démarrage : « Liaison avec la base NON chiffrée »).
+
+> 💡 **Plus tard, vérifier aussi le certificat** : si Clever Cloud fournit le certificat de son autorité interne (à demander au support), le mettre dans `DATABASE_SSL_CA` (format PEM) et passer `DATABASE_SSL` à `verify`. La liaison sera alors protégée contre un faux serveur, et plus seulement contre l'écoute.
 
 ### 6 ter.4 Données « au repos »
 
@@ -474,6 +489,8 @@ Inventaire et protections : document 21 § 7 ter. À retenir pour la console : l
 | Aucune sauvegarde la nuit (rien de daté vers 2 h 47 dans `--list`), alors que `npm run backup` à la main fonctionne | `SENLIS_BACKUP_CRON` absente ou **mal orthographiée** (vécu le 02/12 : `SENLIS_BACKUP_CRO`) : `backup.sh` s'arrête alors **sans rien dire**, c'est le garde-fou du site Static | SSH : `echo "[$SENLIS_BACKUP_CRON]"` doit afficher `[true]` ; `crontab -l` doit lister `backup.sh` ; `bash -l $APP_HOME/clevercloud/backup.sh` doit afficher « 💾 Sauvegarde … ✅ » |
 | L'API refuse de démarrer : « Sauvegarde : … manquant » | `SENLIS_BACKUP_CRON=true` sans la configuration complète | § 6 bis.2 : `BACKUP_S3_BUCKET`, `BACKUP_PASSPHRASE` (32 caractères au moins), Cellar **relié** à l'API |
 | Sauvegarde : « permission denied for table pg_database » | Plan **DEV** : table système interdite ; ancienne version de la sauvegarde (format « custom ») | Déployer `main` à jour (format SQL, correctif du 01/12) |
+| L'API ne démarre plus après avoir ajouté `DATABASE_SSL` ; journaux : « The server does not support SSL connections » ou « self-signed certificate » | `require` mal écrit, ou `verify` sans le bon certificat | `DATABASE_SSL="require"` ; `verify` seulement avec le certificat d'autorité dans `DATABASE_SSL_CA` |
+| Des erreurs 500 « au hasard » (parkings absents de la carte, total des participants…) ; journaux : « too many connections » ou « remaining connection slots are reserved » | Plan **DEV** : 5 connexions au total, dépassées (vécu le 02/12) | `DATABASE_POOL_MAX="2"` sur l'API (§ 3.3), **Restart** ; fermer les sessions `psql` inutiles |
 | Une page du site s'affiche mal ou un bouton ne fait rien ; la console (F12) montre « Refused to … because it violates the following Content Security Policy directive » | Le site utilise une source absente de la CSP (nouveau site tiers, balise style en ligne…) | Ajouter la source à la bonne directive de `client/Caddyfile` (ou déplacer le style dans `client/src/styles/`) ; `client/src/csp.test.js` doit rester vert |
 | Démarrage de l'API : « ⚠️ Variable inconnue « … » : faute de frappe ? » | Une variable `SENLIS_…` ou `BACKUP_…` mal orthographiée | La renommer comme indiqué dans le message, **Restart** |
 | Plus aucun email ne part en production après S5-24 ; journaux : « … STARTTLS … » ou « requireTLS » | Le serveur SMTP ne propose pas le chiffrement (mauvais hôte ou port) | `SMTP_HOST=smtp-relay.brevo.com`, `SMTP_PORT=587` |
@@ -492,7 +509,7 @@ Inventaire et protections : document 21 § 7 ter. À retenir pour la console : l
 
 ## 8. Ce qui vient ensuite
 
-- **S5-24, partie 2** : chiffrement de la liaison API ↔ base, selon le diagnostic du § 6 ter.3.
+- ~~**S5-24, partie 2**~~ : liaison API ↔ base chiffrée (`DATABASE_SSL`, § 6 ter.3).
 - ~~**S5-23**~~ : sauvegarde quotidienne chiffrée de la base et des images vers Cellar, 30 jours → **§ 6 bis**.
 - **S5-24** : en-têtes de sécurité du site (CSP, HSTS) dans `client/Caddyfile`, alertes d'exploitation.
 - **S5-26 / S5-27** : référencement (`robots.txt`, `sitemap.xml`, Search Console avec validation DNS chez OVH).

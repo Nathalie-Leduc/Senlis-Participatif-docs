@@ -177,10 +177,10 @@ Correctifs :
 | Double appel des effets en développement | Normal avec `StrictMode` (React monte, démonte, remonte) | — |
 | Secrets provisoires | `JWT_SECRET`, mots de passe de démonstration | **S5-22**, avant la mise en ligne |
 | ~~CSP, HSTS~~ | ✅ S5-24 (02/12) : `client/Caddyfile`, vérifiés avec Chrome ; garde-fou `client/src/csp.test.js` | À chaque nouveau site tiers : l'ajouter à la CSP |
-| Liaison API ↔ PostgreSQL | Pas encore chiffrée (diagnostic du document 34 § 6 ter.3) | **S5-24 partie 2** |
+| Liaison API ↔ PostgreSQL | ✅ chiffrée (TLS 1.3, `DATABASE_SSL=require`) ; certificat non vérifié | Demander à Clever Cloud son certificat d'autorité → `DATABASE_SSL=verify` |
 | `robots.txt` (SEO 91) | Prévu au référencement | **S5-26** |
 | **Essai de restauration des sauvegardes** (S5-23) | Dernier essai : **02/12/2026, réussi** (sauvegarde du jour restaurée dans une base jetable : 16 tables, clés et index recréés, 2 comptes et 1 proposition comme en ligne) | **Tous les 3 mois** (document 34 § 6 bis.4) — prochain : début mars 2027 |
-| Plan **DEV** de PostgreSQL | Aucune sauvegarde de Clever Cloud, aucun engagement de service, tables système interdites | Passer à un plan dédié avant **S5-25** (décision de coût, avec la mairie) |
+| Plan **DEV** de PostgreSQL | Aucune sauvegarde de Clever Cloud, aucun engagement de service, tables système interdites, **5 connexions au plus** (erreurs 500 du 02/12 → `DATABASE_POOL_MAX=2`), disque non chiffré | Passer à un plan dédié avant **S5-25** (décision de coût, avec la mairie) |
 | Mode `vmThreads` | Un test qui échouerait **seulement** dans ce mode (souvent un `instanceof` entre deux bacs à sable) | Comparer avec `npx vitest run --pool=threads` |
 
 ---

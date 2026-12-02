@@ -199,7 +199,7 @@ Corrigé lors de cette revue : fiche du compte envoyée au navigateur par **list
 | Contenu de la page | **CSP** : scripts et styles du site seulement, appels vers l'API et `geo.api.gouv.fr`, images de l'API et d'OpenStreetMap, aucun cadre ni objet ; vérifiée sur 25 pages avec Chrome (0 violation) et par `client/src/csp.test.js` | ✅ |
 | API → Brevo (emails) | STARTTLS **obligatoire** en production (`requireTLS`) : sans chiffrement, rien ne part | ✅ |
 | API → Azure (voix), API → Cellar (sauvegardes), sauvegarde → `pg_dump` | HTTPS / TLS | ✅ |
-| API → PostgreSQL | Non chiffrée tant que l'adresse ne le demande pas (`pg`) | ⏳ diagnostic (document 34 § 6 ter.3), puis S5-24 partie 2 |
+| API → PostgreSQL (et sauvegarde → PostgreSQL) | **TLS 1.3** imposé (`DATABASE_SSL=require`). Certificat non vérifié : celui de Clever Cloud n'est pas public — protège contre l'écoute, pas contre un faux serveur. Mode `verify` prêt (`DATABASE_SSL_CA`) | ✅ S5-24 partie 2 (02/12) |
 
 ### Les données au repos
 
